@@ -27,6 +27,35 @@ MAPA_GENEROS = {
     37: "Faroeste",
 }
 
+class FilmeItem:
+    def __init__(self, dados_filme):
+        self.id = dados_filme.get("id", "")
+        self.titulo = dados_filme.get("titulo", "Sem titulo")
+        self.titulo_busca = dados_filme.get("titulo_busca", "")
+        self.ano = dados_filme.get("ano", 0)
+        self.generos = dados_filme.get("generos", "Desconhecido")
+        self.nota = float(dados_filme.get("nota", 0.0))
+        self.popularidade = float(dados_filme.get("popularidade", 0.0))
+        self.sinopse = dados_filme.get("sinopse", "Sinopse nao disponivel.")
+        self.caminho_poster = dados_filme.get("caminho_poster", "")
+
+    def resumo_curto(self):
+        ano_texto = self.ano if self.ano > 0 else "Ano desc."
+        return f"{self.titulo} ({ano_texto}) - Nota: {self.nota:.1f}"
+
+    def possui_sinopse(self):
+        texto = str(self.sinopse).strip()
+        return texto != "" and texto.lower() != "sinopse nao disponivel."
+
+    def faixa_avaliacao(self):
+        if self.nota >= 8.0:
+            return "Obra-Prima (8.0+)"
+        elif self.nota >= 6.5:
+            return "Muito Bom (6.5 - 7.9)"
+        elif self.nota >= 5.0:
+            return "Regular (5.0 - 6.4)"
+        else:
+            return "Ruim (< 5.0)"
 
 def carregar_e_tratar_dados():
   """Le os dados do CSV local obrigatoriamente e aplica o tratamento."""
