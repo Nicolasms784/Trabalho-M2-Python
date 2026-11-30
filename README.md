@@ -1,8 +1,8 @@
-# Cinebox
+# CineVibe
 
 **Membros:** Enrico Barreto, Nicolas Milani, Vinicius Diniz.
 **Dataset:** TMDB + https://www.themoviedb.org/
-**App publicado:** https://...streamlit.app
+**App publicado:** https://trabalho-m2-python-gb599mbb7zmvgiudpcbsc6.streamlit.app/
 
 ## Funcionalidades
 - [x] 1. Ler os dados do arquivo CSV do dataset.
@@ -20,5 +20,13 @@
 ## Funcionalidade extra
 Mostrar a capa do filme com uma breve descrição/sinopse e uma função de Watchlist
 
+Funcionalidade Watchlist permite adicionar um filme que você quer deixar salvo para ver depois
+
 ## Como rodar
-Comandos para rodar o app no computador.
+1. Certifica-te de que tens o Python instalado no teu computador.
+2. Abre o terminal (PowerShell ou CMD) na pasta do projeto.
+3. Instala as dependências necessárias (Streamlit):
+   pip install streamlit ou python -m pip install streamlit
+
+4.Executa o comando para iniciar a aplicação localmente:
+  python -m streamlit run app.py
