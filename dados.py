@@ -26,35 +26,30 @@ MAPA_GENEROS = {
     "37": "Faroeste",
 }
 
+
 class FilmeItem:
     def __init__(self, dados_filme):
-        self.id = dados_filme.get("id", "")
-        self.titulo = dados_filme.get("titulo", "Sem titulo")
-        self.titulo_busca = dados_filme.get("titulo_busca", "")
-        self.ano = dados_filme.get("ano", 0)
-        self.generos = dados_filme.get("generos", "Desconhecido")
-        self.nota = float(dados_filme.get("nota", 0.0))
-        self.popularidade = float(dados_filme.get("popularidade", 0.0))
-        self.sinopse = dados_filme.get("sinopse", "Sinopse nao disponivel.")
-        self.caminho_poster = dados_filme.get("caminho_poster", "")
+        self.id = dados_filme["id"]
+        self.titulo = dados_filme["titulo"]
+        self.ano = dados_filme["ano"]
+        self.nota = dados_filme["nota"]
+        self.popularidade = dados_filme["popularidade"]
+        self.generos = dados_filme["generos"]
+        self.sinopse = dados_filme["sinopse"]
+        self.caminho_poster = dados_filme["caminho_poster"]
 
     def resumo_curto(self):
         ano_texto = self.ano if self.ano > 0 else "Ano desc."
-        return f"{self.titulo} ({ano_texto}) - Nota: {self.nota:.1f}"
+        return f"{self.titulo} ({ano_texto}) - Nota: {self.nota}"
 
-    def possui_sinopse(self):
-        texto = str(self.sinopse).strip()
-        return texto != "" and texto.lower() != "sinopse nao disponivel."
+    def tem_genero(self, genero_alvo):
+        if genero_alvo == "Todos":
+            return True
+        return genero_alvo.lower() in self.generos.lower()
 
-    def faixa_avaliacao(self):
-        if self.nota >= 8.0:
-            return "Obra-Prima (8.0+)"
-        elif self.nota >= 6.5:
-            return "Muito Bom (6.5 - 7.9)"
-        elif self.nota >= 5.0:
-            return "Regular (5.0 - 6.4)"
-        else:
-            return "Ruim (< 5.0)"
+    def __str__(self):
+        return f"{self.titulo} [{self.generos}] - {self.nota}/10"
+
 
 def ler_filmes(caminho=CAMINHO_FILMES):
     if not os.path.exists(caminho):
@@ -88,17 +83,17 @@ def converter_ano(texto):
 def converter_generos(texto_ids):
     if not texto_ids:
         return "Desconhecido"
-    
+
     texto_limpo = texto_ids.replace("[", "").replace("]", "").replace(" ", "")
     if not texto_limpo:
         return "Desconhecido"
-    
+
     ids_lista = texto_limpo.split(",")
     nomes = []
     for id_g in ids_lista:
         if id_g in MAPA_GENEROS:
             nomes.append(MAPA_GENEROS[id_g])
-            
+
     if len(nomes) == 0:
         return "Desconhecido"
     return ", ".join(nomes)
@@ -115,6 +110,15 @@ def remover_acentos(texto):
     return "".join(apenas_letras)
 
 
+def preparar_sinopse(valor_sinopse):
+    if valor_sinopse is None:
+        return "Sem sinopse disponivel."
+    texto = str(valor_sinopse).strip()
+    if texto == "" or texto.lower() == "nan":
+        return "Sem sinopse disponivel."
+    return texto
+
+
 def preparar_filmes(linhas):
     filmes = []
     for i in range(len(linhas)):
@@ -122,9 +126,9 @@ def preparar_filmes(linhas):
         id_original = str(linha.get("id", "")).strip()
         if not id_original:
             id_original = f"filme_{i}"
-            
+
         titulo_original = linha.get("title", "Sem Titulo")
-            
+
         filme = {
             "id": id_original,
             "titulo": titulo_original,
@@ -133,7 +137,7 @@ def preparar_filmes(linhas):
             "nota": converter_numero(linha.get("vote_average", 0)),
             "popularidade": converter_numero(linha.get("popularity", 0)),
             "generos": converter_generos(linha.get("genre_ids", "")),
-            "sinopse": linha.get("overview", "Sem sinopse disponivel."),
+            "sinopse": preparar_sinopse(linha.get("overview", "")),
             "caminho_poster": linha.get("poster_path", ""),
         }
         filmes.append(filme)
