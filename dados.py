@@ -1,8 +1,10 @@
 import csv
+import json
 import os
 import unicodedata
 
 CAMINHO_FILMES = "tmdb_2000_filmes.csv"
+CAMINHO_ANOTACOES = "anotacoes_filmes.json"
 
 MAPA_GENEROS = {
     "28": "Acao",
@@ -146,6 +148,47 @@ def preparar_filmes(linhas):
 
 def carregar_filmes(caminho=CAMINHO_FILMES):
     return preparar_filmes(ler_filmes(caminho))
+
+
+def ler_anotacoes(caminho=CAMINHO_ANOTACOES):
+    try:
+        with open(caminho, "r", encoding="utf-8") as arquivo:
+            dados = json.load(arquivo)
+            if isinstance(dados, dict):
+                return dados
+            return {}
+    except FileNotFoundError:
+        return {}
+
+
+def salvar_anotacoes(anotacoes, caminho=CAMINHO_ANOTACOES):
+    with open(caminho, "w", encoding="utf-8") as arquivo:
+        json.dump(anotacoes, arquivo, ensure_ascii=False, indent=2)
+
+
+def criar_ou_atualizar_anotacao(
+    id_filme, titulo_filme, nota_pessoal, comentario, caminho=CAMINHO_ANOTACOES
+):
+    anotacoes = ler_anotacoes(caminho)
+    registro = {
+        "titulo": titulo_filme,
+        "nota_pessoal": float(nota_pessoal),
+        "comentario": comentario.strip(),
+    }
+    if id_filme in anotacoes:
+        anotacoes[id_filme].update(registro)
+    else:
+        anotacoes[id_filme] = registro
+    salvar_anotacoes(anotacoes, caminho)
+    return anotacoes
+
+
+def excluir_anotacao(id_filme, caminho=CAMINHO_ANOTACOES):
+    anotacoes = ler_anotacoes(caminho)
+    if id_filme in anotacoes:
+        del anotacoes[id_filme]
+        salvar_anotacoes(anotacoes, caminho)
+    return anotacoes
 
 
 if __name__ == "__main__":
