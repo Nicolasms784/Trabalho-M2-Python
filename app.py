@@ -7,6 +7,7 @@ if "lista_de_desejos" not in st.session_state:
     st.session_state.lista_de_desejos = []
 
 filmes = dados.carregar_filmes()
+objetos_filmes = [dados.FilmeItem(f) for f in filmes]
 
 st.title("🎬 CineVibe")
 st.caption("Explore a biblioteca de filmes, pesquise por titulo, filtre por genero e gerencie sua watchlist!")
@@ -43,13 +44,13 @@ def classificar_nota(nota):
 
 
 def listar_generos_unicos(lista_filmes):
-    generos = []
+    conjunto_generos = set()
     for filme in lista_filmes:
         if filme["generos"] != "Desconhecido":
             partes = filme["generos"].split(", ")
             for g in partes:
-                if g not in generos:
-                    generos.append(g)
+                conjunto_generos.add(g)
+    generos = list(conjunto_generos)
     generos.sort()
     return generos
 
@@ -58,21 +59,27 @@ def buscar_por_titulo(lista_filmes, busca):
     if not busca:
         return lista_filmes
     termo_busca = dados.remover_acentos(busca).lower()
-    resultado = []
-    for filme in lista_filmes:
-        if termo_busca in filme["titulo_busca"]:
-            resultado.append(filme)
-    return resultado
+    return [f for f in lista_filmes if termo_busca in f["titulo_busca"]]
 
 
 def filtrar_por_genero(lista_filmes, genero):
     if genero == "Todos":
         return lista_filmes
-    resultado = []
-    for filme in lista_filmes:
-        if genero.lower() in filme["generos"].lower():
-            resultado.append(filme)
-    return resultado
+    return [f for f in lista_filmes if genero.lower() in f["generos"].lower()]
+
+
+def ordenar_filmes(lista_filmes, criterio_ordenacao):
+    if criterio_ordenacao == "Maior Nota":
+        return sorted(lista_filmes, key=lambda f: f["nota"], reverse=True)
+    elif criterio_ordenacao == "Menor Nota":
+        return sorted(lista_filmes, key=lambda f: f["nota"])
+    elif criterio_ordenacao == "Mais Populares":
+        return sorted(lista_filmes, key=lambda f: f["popularidade"], reverse=True)
+    elif criterio_ordenacao == "Mais Recentes":
+        return sorted(lista_filmes, key=lambda f: f["ano"], reverse=True)
+    elif criterio_ordenacao == "Titulo (A-Z)":
+        return sorted(lista_filmes, key=lambda f: f["titulo_busca"])
+    return lista_filmes
 
 
 def montar_tabela(lista_filmes):
@@ -115,8 +122,21 @@ else:
             "Filtrar por Estilo de Filme (Genero)", opcoes_generos
         )
 
+        ordenacao_selecionada = st.sidebar.selectbox(
+            "Ordenar por",
+            [
+                "Padrao do Dataset",
+                "Maior Nota",
+                "Menor Nota",
+                "Mais Populares",
+                "Mais Recentes",
+                "Titulo (A-Z)",
+            ],
+        )
+
         encontrados = filtrar_por_genero(filmes, genero_selecionado)
         encontrados = buscar_por_titulo(encontrados, busca)
+        encontrados = ordenar_filmes(encontrados, ordenacao_selecionada)
 
         st.sidebar.markdown(f"**Filmes encontrados:** {len(encontrados)}")
 
@@ -158,7 +178,7 @@ else:
                         )
 
                     st.markdown(f"### {filme['titulo']}")
-                    
+
                     ano = filme["ano"] if filme["ano"] > 0 else "Desconhecido"
                     st.write(f"📅 Ano: {ano} | ⭐ Nota: {filme['nota']}")
                     st.write(f"🎬 {filme['generos']}")
@@ -213,7 +233,7 @@ else:
                         )
 
                     st.markdown(f"### {filme['titulo']}")
-                    
+
                     ano = filme["ano"] if filme["ano"] > 0 else "Desconhecido"
                     st.write(f"📅 Ano: {ano} | ⭐ Nota: {filme['nota']}")
                     st.write(f"🎬 {filme['generos']}")
