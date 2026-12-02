@@ -263,27 +263,6 @@ else:
 
         st.sidebar.markdown(f"**Filmes encontrados:** {len(encontrados)}")
 
-        ids_filtrados = {filme["id"] for filme in encontrados}
-        ids_na_watchlist = set(st.session_state.lista_de_desejos)
-        ids_nao_salvos = ids_filtrados - ids_na_watchlist
-        st.sidebar.caption(f"Ainda nao salvos na Watchlist (neste filtro): {len(ids_nao_salvos)}")
-
-        contagem_faixas = {}
-        for filme in encontrados:
-            faixa = classificar_nota(filme["nota"])
-            if faixa in contagem_faixas:
-                contagem_faixas[faixa] = contagem_faixas[faixa] + 1
-            else:
-                contagem_faixas[faixa] = 1
-
-        contagem_exibicao = contagem_faixas.copy()
-        if len(contagem_exibicao) > 0:
-            resumo_texto = " | ".join(
-                [f"{chave}: {valor}" for chave, valor in contagem_exibicao.items()]
-            )
-            st.caption(f"Faixas nos resultados ({len(contagem_exibicao.keys())} categorias): {resumo_texto}")
-            st.caption(f"Soma por .values(): {sum(contagem_exibicao.values())} filmes")
-
         FILMES_POR_PAGINA = 24
         total_paginas = max(1, (len(encontrados) - 1) // FILMES_POR_PAGINA + 1)
 
@@ -333,72 +312,32 @@ else:
             st.write(f"Voce tem **{len(filmes_watchlist)}** filme(s) na sua lista:")
 
             num_colunas = 4
-            for inicio_linha in range(0, len(filmes_watchlist), num_colunas):
-                colunas_watchlist = st.columns(num_colunas)
-                for offset in range(num_colunas):
-                    indice_atual = inicio_linha + offset
-                    if indice_atual < len(filmes_watchlist):
-                        filme = filmes_watchlist[indice_atual]
-                        with colunas_watchlist[offset]:
-                            renderizar_card_filme(
-                                filme,
-                                f"{filme['id']}_{indice_atual}",
-                                modo_watchlist=True,
-                            )
+            colunas_watchlist = st.columns(num_colunas)
+            for i in range(len(filmes_watchlist)):
+                filme = filmes_watchlist[i]
+                coluna_atual = colunas_watchlist[i % num_colunas]
+                with coluna_atual:
+                    caminho_poster = filme["caminho_poster"]
+                    if caminho_poster and str(caminho_poster).strip() != "":
+                        url_capa = f"https://image.tmdb.org/t/p/w500{caminho_poster}"
+                        st.image(url_capa, use_container_width=True)
+                    else:
+                        st.image(
+                            "https://via.placeholder.com/500x750?text=Sem+Capa",
+                            use_container_width=True,
+                        )
 
-    with aba_anotacoes:
-        st.subheader("📝 Minhas Anotacoes e Avaliacoes")
-        st.caption("Crie, altere ou exclua suas notas pessoais e comentarios salvos em JSON.")
+                    st.markdown(f"### {filme['titulo']}")
 
-        opcoes_filmes = {
-            f"{filme['titulo']} ({filme['ano'] if filme['ano'] > 0 else 'Ano desc.'}) #{indice + 1}": filme
-            for indice, filme in enumerate(filmes)
-        }
+                    ano = filme["ano"] if filme["ano"] > 0 else "Desconhecido"
+                    st.write(f"📅 Ano: {ano} | ⭐ Nota: {filme['nota']}")
+                    st.write(f"🎬 {filme['generos']}")
 
-        escolha_rotulo = st.selectbox(
-            "Escolha um filme para avaliar ou editar:", list(opcoes_filmes.keys())
-        )
-        filme_escolhido = opcoes_filmes[escolha_rotulo]
-        id_escolhido = filme_escolhido["id"]
+                    id_filme = filme["id"]
+                    if st.button("❌ Remover", key=f"btn_w_rem_{id_filme}_{i}"):
+                        st.session_state.lista_de_desejos.remove(id_filme)
+                        st.rerun()
 
-        anotacao_existente = st.session_state.anotacoes_filmes.get(id_escolhido, {})
-        nota_padrao = float(anotacao_existente.get("nota_pessoal", 8.0))
-        comentario_padrao = str(anotacao_existente.get("comentario", ""))
-
-        col_poster, col_form = st.columns([1, 2])
-
-        with col_poster:
-            exibir_poster_filme(filme_escolhido)
-            st.caption(f"⭐ Nota TMDB: {filme_escolhido['nota']} | 🎬 {filme_escolhido['generos']}")
-
-        with col_form:
-            st.markdown(f"### {filme_escolhido['titulo']}")
-            nova_nota = st.slider("Sua nota pessoal (0.0 a 10.0)", 0.0, 10.0, nota_padrao, 0.5)
-            novo_comentario = st.text_area("Seu comentario ou anotacao", value=comentario_padrao)
-
-            if st.button("💾 Salvar Anotacao (Criar / Alterar)"):
-                st.session_state.anotacoes_filmes = dados.criar_ou_atualizar_anotacao(
-                    id_escolhido,
-                    filme_escolhido["titulo"],
-                    nova_nota,
-                    novo_comentario,
-                )
-                st.success("Anotacao salva com sucesso!")
-                st.rerun()
-
-        st.markdown("---")
-
-        if len(st.session_state.anotacoes_filmes) == 0:
-            st.info("Nenhuma anotacao salva ainda.")
-        else:
-            st.write("**Anotacoes cadastradas:**")
-            for id_item, registro in st.session_state.anotacoes_filmes.items():
-                comentario_exibicao = (
-                    registro["comentario"] if registro["comentario"] else "(sem comentario)"
-                )
-                st.write(
-                    f"- **{registro['titulo']}** | Nota pessoal: **{registro['nota_pessoal']}** | Comentario: {comentario_exibicao}"
-                )
-                if st.button("🗑️ Excluir anotacao", key=f"excluir_anot_{id_item}"):
-                    st.session_state.anotacoes_filmes = dados.excluir_anotacao(id_item)
-                    st.rerun()
+                    with st.expander("Ver Sinopse"):
+                        st.write(filme["sinopse"])
+                    st.markdown("---")
