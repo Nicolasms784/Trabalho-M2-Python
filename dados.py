@@ -123,11 +123,11 @@ def preparar_sinopse(valor_sinopse):
 
 def preparar_filmes(linhas):
     filmes = []
-    for i in range(len(linhas)):
-        linha = linhas[i]
+    for indice in range(len(linhas)):
+        linha = linhas[indice]
         id_original = str(linha.get("id", "")).strip()
         if not id_original:
-            id_original = f"filme_{i}"
+            id_original = f"filme_{indice}"
 
         titulo_original = linha.get("title", "Sem Titulo")
 
@@ -153,9 +153,9 @@ def carregar_filmes(caminho=CAMINHO_FILMES):
 def ler_anotacoes(caminho=CAMINHO_ANOTACOES):
     try:
         with open(caminho, "r", encoding="utf-8") as arquivo:
-            dados = json.load(arquivo)
-            if isinstance(dados, dict):
-                return dados
+            conteudo = json.load(arquivo)
+            if isinstance(conteudo, dict):
+                return conteudo
             return {}
     except FileNotFoundError:
         return {}
@@ -195,4 +195,5 @@ if __name__ == "__main__":
     dados_brutos = ler_filmes()
     print("Total de linhas lidas:", len(dados_brutos))
     if len(dados_brutos) > 0:
-        print("Primeiro filme preparado:", carregar_filmes()[0])
+        primeiro_item = FilmeItem(carregar_filmes()[0])
+        print("Primeiro filme preparado:", str(primeiro_item))

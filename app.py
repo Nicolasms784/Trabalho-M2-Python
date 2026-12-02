@@ -44,8 +44,11 @@ st.markdown(
 if "lista_de_desejos" not in st.session_state:
     st.session_state.lista_de_desejos = []
 
+if "anotacoes_filmes" not in st.session_state:
+    st.session_state.anotacoes_filmes = dados.ler_anotacoes()
+
 filmes = dados.carregar_filmes()
-objetos_filmes = [dados.FilmeItem(f) for f in filmes]
+objetos_filmes = [dados.FilmeItem(filme) for filme in filmes]
 
 st.title("🎬 CineVibe")
 st.caption("Explore a biblioteca de filmes, pesquise por titulo, filtre por genero e gerencie sua watchlist!")
@@ -99,8 +102,8 @@ def listar_generos_unicos(lista_filmes):
     for filme in lista_filmes:
         if filme["generos"] != "Desconhecido":
             partes = filme["generos"].split(", ")
-            for g in partes:
-                conjunto_generos.add(g)
+            for genero in partes:
+                conjunto_generos.add(genero)
     generos = list(conjunto_generos)
     generos.sort()
     return generos
@@ -110,26 +113,26 @@ def buscar_por_titulo(lista_filmes, busca):
     if not busca:
         return lista_filmes
     termo_busca = dados.remover_acentos(busca).lower()
-    return [f for f in lista_filmes if termo_busca in f["titulo_busca"]]
+    return [filme for filme in lista_filmes if termo_busca in filme["titulo_busca"]]
 
 
 def filtrar_por_genero(lista_filmes, genero):
     if genero == "Todos":
         return lista_filmes
-    return [f for f in lista_filmes if genero.lower() in f["generos"].lower()]
+    return [filme for filme in lista_filmes if genero.lower() in filme["generos"].lower()]
 
 
 def ordenar_filmes(lista_filmes, criterio_ordenacao):
     if criterio_ordenacao == "Maior Nota":
-        return sorted(lista_filmes, key=lambda f: f["nota"], reverse=True)
+        return sorted(lista_filmes, key=lambda filme: filme["nota"], reverse=True)
     elif criterio_ordenacao == "Menor Nota":
-        return sorted(lista_filmes, key=lambda f: f["nota"])
+        return sorted(lista_filmes, key=lambda filme: filme["nota"])
     elif criterio_ordenacao == "Mais Populares":
-        return sorted(lista_filmes, key=lambda f: f["popularidade"], reverse=True)
+        return sorted(lista_filmes, key=lambda filme: filme["popularidade"], reverse=True)
     elif criterio_ordenacao == "Mais Recentes":
-        return sorted(lista_filmes, key=lambda f: f["ano"], reverse=True)
+        return sorted(lista_filmes, key=lambda filme: filme["ano"], reverse=True)
     elif criterio_ordenacao == "Titulo (A-Z)":
-        return sorted(lista_filmes, key=lambda f: f["titulo_busca"])
+        return sorted(lista_filmes, key=lambda filme: filme["titulo_busca"])
     return lista_filmes
 
 
@@ -213,8 +216,13 @@ if len(filmes) == 0:
     st.error("Erro ao carregar os dados do arquivo CSV.")
 else:
     qtd_watchlist = len(st.session_state.lista_de_desejos)
-    aba_explorar, aba_watchlist = st.tabs(
-        ["🔍 Explorar Filmes", f"🔖 Watchlist ({qtd_watchlist})"]
+    qtd_anotacoes = len(st.session_state.anotacoes_filmes)
+    aba_explorar, aba_watchlist, aba_anotacoes = st.tabs(
+        [
+            "🔍 Explorar Filmes",
+            f"🔖 Watchlist ({qtd_watchlist})",
+            f"📝 Minhas Anotacoes ({qtd_anotacoes})",
+        ]
     )
 
     with aba_explorar:
@@ -255,9 +263,14 @@ else:
 
         st.sidebar.markdown(f"**Filmes encontrados:** {len(encontrados)}")
 
+        ids_filtrados = {filme["id"] for filme in encontrados}
+        ids_na_watchlist = set(st.session_state.lista_de_desejos)
+        ids_nao_salvos = ids_filtrados - ids_na_watchlist
+        st.sidebar.caption(f"Ainda nao salvos na Watchlist (neste filtro): {len(ids_nao_salvos)}")
+
         contagem_faixas = {}
-        for f in encontrados:
-            faixa = classificar_nota(f["nota"])
+        for filme in encontrados:
+            faixa = classificar_nota(filme["nota"])
             if faixa in contagem_faixas:
                 contagem_faixas[faixa] = contagem_faixas[faixa] + 1
             else:
@@ -313,10 +326,9 @@ else:
                 "Sua Watchlist esta vazia! Explore os filmes e clique em **➕ Watchlist** para adicionar."
             )
         else:
-            filmes_watchlist = []
-            for filme in filmes:
-                if filme["id"] in st.session_state.lista_de_desejos:
-                    filmes_watchlist.append(filme)
+            filmes_watchlist = [
+                filme for filme in filmes if filme["id"] in st.session_state.lista_de_desejos
+            ]
 
             st.write(f"Voce tem **{len(filmes_watchlist)}** filme(s) na sua lista:")
 
@@ -333,3 +345,60 @@ else:
                                 f"{filme['id']}_{indice_atual}",
                                 modo_watchlist=True,
                             )
+
+    with aba_anotacoes:
+        st.subheader("📝 Minhas Anotacoes e Avaliacoes")
+        st.caption("Crie, altere ou exclua suas notas pessoais e comentarios salvos em JSON.")
+
+        opcoes_filmes = {
+            f"{filme['titulo']} ({filme['ano'] if filme['ano'] > 0 else 'Ano desc.'}) #{indice + 1}": filme
+            for indice, filme in enumerate(filmes)
+        }
+
+        escolha_rotulo = st.selectbox(
+            "Escolha um filme para avaliar ou editar:", list(opcoes_filmes.keys())
+        )
+        filme_escolhido = opcoes_filmes[escolha_rotulo]
+        id_escolhido = filme_escolhido["id"]
+
+        anotacao_existente = st.session_state.anotacoes_filmes.get(id_escolhido, {})
+        nota_padrao = float(anotacao_existente.get("nota_pessoal", 8.0))
+        comentario_padrao = str(anotacao_existente.get("comentario", ""))
+
+        col_poster, col_form = st.columns([1, 2])
+
+        with col_poster:
+            exibir_poster_filme(filme_escolhido)
+            st.caption(f"⭐ Nota TMDB: {filme_escolhido['nota']} | 🎬 {filme_escolhido['generos']}")
+
+        with col_form:
+            st.markdown(f"### {filme_escolhido['titulo']}")
+            nova_nota = st.slider("Sua nota pessoal (0.0 a 10.0)", 0.0, 10.0, nota_padrao, 0.5)
+            novo_comentario = st.text_area("Seu comentario ou anotacao", value=comentario_padrao)
+
+            if st.button("💾 Salvar Anotacao (Criar / Alterar)"):
+                st.session_state.anotacoes_filmes = dados.criar_ou_atualizar_anotacao(
+                    id_escolhido,
+                    filme_escolhido["titulo"],
+                    nova_nota,
+                    novo_comentario,
+                )
+                st.success("Anotacao salva com sucesso!")
+                st.rerun()
+
+        st.markdown("---")
+
+        if len(st.session_state.anotacoes_filmes) == 0:
+            st.info("Nenhuma anotacao salva ainda.")
+        else:
+            st.write("**Anotacoes cadastradas:**")
+            for id_item, registro in st.session_state.anotacoes_filmes.items():
+                comentario_exibicao = (
+                    registro["comentario"] if registro["comentario"] else "(sem comentario)"
+                )
+                st.write(
+                    f"- **{registro['titulo']}** | Nota pessoal: **{registro['nota_pessoal']}** | Comentario: {comentario_exibicao}"
+                )
+                if st.button("🗑️ Excluir anotacao", key=f"excluir_anot_{id_item}"):
+                    st.session_state.anotacoes_filmes = dados.excluir_anotacao(id_item)
+                    st.rerun()

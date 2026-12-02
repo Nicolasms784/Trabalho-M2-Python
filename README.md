@@ -30,3 +30,11 @@ Funcionalidade Watchlist permite adicionar um filme que você quer deixar salvo 
 
 4.Executa o comando para iniciar a aplicação localmente:
   python -m streamlit run app.py
+
+## Trabalho M3
+**Membros no M3:** Enrico Barreto, Nicolas Milani, Vinicius Diniz
+
+### O que mudou no app
+- **Minhas Anotacoes (CRUD em JSON):** Adicionada a aba "Minhas Anotacoes" para criar, ler, atualizar e excluir notas pessoais e comentarios persistidos em `anotacoes_filmes.json`, tratando com seguranca o caso em que o arquivo ainda nao existe.
+- **Dicionarios, tuplas e conjuntos:** Uso de `.items()`, `.keys()`, `.values()`, `.copy()` e `del` em dicionarios, desempacotamento de tupla em `menor_e_maior_nota` e operacao de conjunto (`-`) para calcular quantos filmes filtrados ainda nao estao na Watchlist.
+- **List comprehension e ordenacao:** Aplicacao de list comprehension na filtragem de filmes, montagem da Watchlist e mapeamento de opcoes, alem de `sorted` com `lambda` para ordenar por nota, popularidade, ano ou titulo.
