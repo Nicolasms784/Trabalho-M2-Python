@@ -1,7 +1,45 @@
+import html
 import dados
 import streamlit as st
 
 st.set_page_config(page_title="CineVibe", page_icon="🎬", layout="wide")
+
+st.markdown(
+    """
+    <style>
+    [data-testid="stImage"] img {
+        aspect-ratio: 2 / 3;
+        object-fit: cover;
+        border-radius: 8px;
+    }
+    .titulo-card {
+        font-size: 1.15rem;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 0.4rem;
+        margin-bottom: 0.1rem;
+    }
+    .subtitulo-card {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 0.85rem;
+        opacity: 0.75;
+        margin-bottom: 0.4rem;
+    }
+    .generos-card {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 0.9rem;
+        margin-bottom: 0.5rem;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 if "lista_de_desejos" not in st.session_state:
     st.session_state.lista_de_desejos = []
@@ -30,6 +68,19 @@ def encontrar_mais_popular(lista_filmes):
         if filme["popularidade"] > mais_popular["popularidade"]:
             mais_popular = filme
     return mais_popular["titulo"]
+
+
+def menor_e_maior_nota(lista_filmes):
+    if len(lista_filmes) == 0:
+        return 0.0, 0.0
+    menor = lista_filmes[0]["nota"]
+    maior = lista_filmes[0]["nota"]
+    for filme in lista_filmes:
+        if filme["nota"] < menor:
+            menor = filme["nota"]
+        if filme["nota"] > maior:
+            maior = filme["nota"]
+    return menor, maior
 
 
 def classificar_nota(nota):
@@ -97,6 +148,67 @@ def montar_tabela(lista_filmes):
     return tabela
 
 
+def exibir_poster_filme(filme):
+    caminho_poster = filme["caminho_poster"]
+    if caminho_poster and str(caminho_poster).strip() != "" and str(caminho_poster).lower() != "nan":
+        url_capa = f"https://image.tmdb.org/t/p/w500{caminho_poster}"
+        st.image(url_capa, use_container_width=True)
+    else:
+        st.image(
+            "https://via.placeholder.com/500x750?text=Sem+Capa",
+            use_container_width=True,
+        )
+
+
+def exibir_botao_watchlist(filme, chave_unica):
+    id_filme = filme["id"]
+    esta_na_lista = id_filme in st.session_state.lista_de_desejos
+    if esta_na_lista:
+        if st.button("✅ Watchlist", key=f"btn_rem_{chave_unica}", use_container_width=True):
+            st.session_state.lista_de_desejos.remove(id_filme)
+            st.rerun()
+    else:
+        if st.button("➕ Watchlist", key=f"btn_add_{chave_unica}", use_container_width=True):
+            st.session_state.lista_de_desejos.append(id_filme)
+            st.rerun()
+
+
+def renderizar_card_filme(filme, chave_unica, modo_watchlist=False):
+    filme_obj = dados.FilmeItem(filme)
+    titulo_seguro = html.escape(str(filme["titulo"]))
+    resumo_seguro = html.escape(filme_obj.resumo_curto())
+    generos_seguros = html.escape(str(filme["generos"]))
+    ano = filme["ano"] if filme["ano"] > 0 else "Desconhecido"
+
+    with st.container(border=True):
+        exibir_poster_filme(filme)
+
+        st.markdown(
+            f"<div class='titulo-card' title='{titulo_seguro}'>{titulo_seguro}</div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f"<div class='subtitulo-card' title='{resumo_seguro}'>{resumo_seguro}</div>",
+            unsafe_allow_html=True,
+        )
+
+        st.write(f"📅 Ano: {ano} | ⭐ Nota: {filme['nota']}")
+        st.markdown(
+            f"<div class='generos-card' title='{generos_seguros}'>🎬 {generos_seguros}</div>",
+            unsafe_allow_html=True,
+        )
+
+        if modo_watchlist:
+            if st.button("❌ Remover", key=f"btn_w_rem_{chave_unica}", use_container_width=True):
+                st.session_state.lista_de_desejos.remove(filme["id"])
+                st.rerun()
+        else:
+            exibir_botao_watchlist(filme, chave_unica)
+
+        with st.expander("Ver Sinopse"):
+            st.write(filme["sinopse"])
+
+
 if len(filmes) == 0:
     st.error("Erro ao carregar os dados do arquivo CSV.")
 else:
@@ -107,10 +219,13 @@ else:
 
     with aba_explorar:
         st.subheader("📊 Visao Geral da Biblioteca")
-        col1, col2, col3 = st.columns(3)
+        menor_nota, maior_nota = menor_e_maior_nota(filmes)
+
+        col1, col2, col3, col4 = st.columns(4)
         col1.metric("Total de Filmes", len(filmes))
         col2.metric("Media Geral de Notas", f"{calcular_media_notas(filmes):.2f} / 10")
         col3.metric("Filme Mais Popular", encontrar_mais_popular(filmes))
+        col4.metric("Menor / Maior Nota", f"{menor_nota:.1f} / {maior_nota:.1f}")
 
         st.markdown("---")
 
@@ -140,6 +255,22 @@ else:
 
         st.sidebar.markdown(f"**Filmes encontrados:** {len(encontrados)}")
 
+        contagem_faixas = {}
+        for f in encontrados:
+            faixa = classificar_nota(f["nota"])
+            if faixa in contagem_faixas:
+                contagem_faixas[faixa] = contagem_faixas[faixa] + 1
+            else:
+                contagem_faixas[faixa] = 1
+
+        contagem_exibicao = contagem_faixas.copy()
+        if len(contagem_exibicao) > 0:
+            resumo_texto = " | ".join(
+                [f"{chave}: {valor}" for chave, valor in contagem_exibicao.items()]
+            )
+            st.caption(f"Faixas nos resultados ({len(contagem_exibicao.keys())} categorias): {resumo_texto}")
+            st.caption(f"Soma por .values(): {sum(contagem_exibicao.values())} filmes")
+
         FILMES_POR_PAGINA = 24
         total_paginas = max(1, (len(encontrados) - 1) // FILMES_POR_PAGINA + 1)
 
@@ -162,41 +293,14 @@ else:
             st.warning("Nenhum filme foi encontrado com esse titulo. Tente ajustar os parametros!")
         else:
             num_colunas = 4
-            colunas = st.columns(num_colunas)
-            for i in range(len(filmes_exibidos)):
-                filme = filmes_exibidos[i]
-                coluna_atual = colunas[i % num_colunas]
-                with coluna_atual:
-                    caminho_poster = filme["caminho_poster"]
-                    if caminho_poster and str(caminho_poster).strip() != "":
-                        url_capa = f"https://image.tmdb.org/t/p/w500{caminho_poster}"
-                        st.image(url_capa, use_container_width=True)
-                    else:
-                        st.image(
-                            "https://via.placeholder.com/500x750?text=Sem+Capa",
-                            use_container_width=True,
-                        )
-
-                    st.markdown(f"### {filme['titulo']}")
-
-                    ano = filme["ano"] if filme["ano"] > 0 else "Desconhecido"
-                    st.write(f"📅 Ano: {ano} | ⭐ Nota: {filme['nota']}")
-                    st.write(f"🎬 {filme['generos']}")
-
-                    id_filme = filme["id"]
-                    esta_na_lista = id_filme in st.session_state.lista_de_desejos
-                    if esta_na_lista:
-                        if st.button("✅ Watchlist", key=f"btn_rem_{id_filme}_{i}"):
-                            st.session_state.lista_de_desejos.remove(id_filme)
-                            st.rerun()
-                    else:
-                        if st.button("➕ Watchlist", key=f"btn_add_{id_filme}_{i}"):
-                            st.session_state.lista_de_desejos.append(id_filme)
-                            st.rerun()
-
-                    with st.expander("Ver Sinopse"):
-                        st.write(filme["sinopse"])
-                    st.markdown("---")
+            for inicio_linha in range(0, len(filmes_exibidos), num_colunas):
+                colunas = st.columns(num_colunas)
+                for offset in range(num_colunas):
+                    indice_atual = inicio_linha + offset
+                    if indice_atual < len(filmes_exibidos):
+                        filme = filmes_exibidos[indice_atual]
+                        with colunas[offset]:
+                            renderizar_card_filme(filme, f"exp_{filme['id']}_{indice_atual}")
 
         with st.expander("Ver dados em formato de tabela completa"):
             st.dataframe(montar_tabela(encontrados), use_container_width=True)
@@ -217,32 +321,15 @@ else:
             st.write(f"Voce tem **{len(filmes_watchlist)}** filme(s) na sua lista:")
 
             num_colunas = 4
-            colunas_watchlist = st.columns(num_colunas)
-            for i in range(len(filmes_watchlist)):
-                filme = filmes_watchlist[i]
-                coluna_atual = colunas_watchlist[i % num_colunas]
-                with coluna_atual:
-                    caminho_poster = filme["caminho_poster"]
-                    if caminho_poster and str(caminho_poster).strip() != "":
-                        url_capa = f"https://image.tmdb.org/t/p/w500{caminho_poster}"
-                        st.image(url_capa, use_container_width=True)
-                    else:
-                        st.image(
-                            "https://via.placeholder.com/500x750?text=Sem+Capa",
-                            use_container_width=True,
-                        )
-
-                    st.markdown(f"### {filme['titulo']}")
-
-                    ano = filme["ano"] if filme["ano"] > 0 else "Desconhecido"
-                    st.write(f"📅 Ano: {ano} | ⭐ Nota: {filme['nota']}")
-                    st.write(f"🎬 {filme['generos']}")
-
-                    id_filme = filme["id"]
-                    if st.button("❌ Remover", key=f"btn_w_rem_{id_filme}_{i}"):
-                        st.session_state.lista_de_desejos.remove(id_filme)
-                        st.rerun()
-
-                    with st.expander("Ver Sinopse"):
-                        st.write(filme["sinopse"])
-                    st.markdown("---")
+            for inicio_linha in range(0, len(filmes_watchlist), num_colunas):
+                colunas_watchlist = st.columns(num_colunas)
+                for offset in range(num_colunas):
+                    indice_atual = inicio_linha + offset
+                    if indice_atual < len(filmes_watchlist):
+                        filme = filmes_watchlist[indice_atual]
+                        with colunas_watchlist[offset]:
+                            renderizar_card_filme(
+                                filme,
+                                f"{filme['id']}_{indice_atual}",
+                                modo_watchlist=True,
+                            )
